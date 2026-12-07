@@ -82,7 +82,10 @@
           if (r.ok) {
             const j = await r.json();
             const u = j.results?.[0]?.artworkUrl100;
-            if (u) return u.replace('100x100bb', '600x600bb');
+            if (u) {
+              const url = u.replace('100x100bb', '600x600bb');
+              return { url, dataUrl: url };
+            }
           }
         } catch {}
         return null;
@@ -171,9 +174,9 @@
           </div>
           <div class="ldi-exp-lyric" id="ldiLyric">Every word, in perfect time.</div>
           <div class="ldi-exp-actions">
-            <button type="button" id="ldiPrev" aria-label="Previous">⏮</button>
-            <button type="button" id="ldiPlay" aria-label="Play / Pause">⏯</button>
-            <button type="button" id="ldiNext" aria-label="Next">⏭</button>
+            <button type="button" id="ldiPrev" aria-label="Previous"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+            <button type="button" id="ldiPlay" aria-label="Play / Pause"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button>
+            <button type="button" id="ldiNext" aria-label="Next"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
             <button type="button" id="ldiStyleBtn" class="ldi-chip">Styles</button>
           </div>
         </div>
@@ -185,26 +188,29 @@
       if (e.target.closest('button')) return;
       pill.classList.toggle('open');
     });
-    document.getElementById('ldiPrev').onclick = () => document.getElementById('bPrev')?.click();
-    document.getElementById('ldiPlay').onclick = () => document.getElementById('bPlay')?.click();
-    document.getElementById('ldiNext').onclick = () => document.getElementById('bNext')?.click();
+    document.getElementById('ldiPrev').onclick = () => document.getElementById('prevBtn')?.click();
+    document.getElementById('ldiPlay').onclick = () => document.getElementById('playBtn')?.click();
+    document.getElementById('ldiNext').onclick = () => document.getElementById('nextBtn')?.click();
     document.getElementById('ldiStyleBtn').onclick = () => {
       pill.classList.remove('open');
       document.querySelector('#dock button[data-act="styles"]')?.click();
     };
 
-    // Sync floating Dynamic Island pill smoothly with the active song & lyric DOM
+    // Sync floating Rotating-Disk Dynamic Island pill smoothly with the active song & lyric DOM
     let lastArt = '';
     setInterval(() => {
-      const title = document.getElementById('npT')?.textContent?.trim();
-      const artist = document.getElementById('npA')?.textContent?.trim();
-      const art = document.getElementById('npArt')?.getAttribute('src') || '';
+      const title = document.getElementById('title')?.textContent?.trim();
+      const artist = document.getElementById('artist')?.textContent?.trim();
+      const art = document.getElementById('art')?.getAttribute('src') || '';
       const activeLine = document.querySelector('#lyrics .layer:not(.leave) .w.now')?.parentElement?.textContent?.trim()
-        || document.querySelector('#lyrics .layer:not(.leave)')?.textContent?.trim().slice(0, 80)
+        || document.querySelector('#lyrics .layer:not(.leave) .sing-l.cur')?.textContent?.trim()
+        || document.querySelector('#lyrics .layer:not(.leave) .di-line')?.textContent?.trim()
+        || document.querySelector('#lyrics .layer:not(.leave) .vline')?.textContent?.trim()
         || '';
-      const isPlaying = document.getElementById('bPlay')?.classList.contains('playing') || !!activeLine;
+      const playIco = document.getElementById('playIco')?.innerHTML || '';
+      const isPlaying = playIco.includes('M6 5h4v14') || !!activeLine;
 
-      if (title) document.getElementById('ldiTitle').textContent = title;
+      if (title && title !== 'No song playing') document.getElementById('ldiTitle').textContent = title;
       if (artist) document.getElementById('ldiArtist').textContent = artist;
       if (activeLine) {
         document.getElementById('ldiTicker').textContent = activeLine;
@@ -217,12 +223,12 @@
         document.getElementById('ldiArtLg').style.backgroundImage = bg;
       }
       pill.classList.toggle('paused', !isPlaying);
-      if (window.Capacitor?.Plugins?.LyricaDynamicIsland?.update && title) {
+      if (window.Capacitor?.Plugins?.LyricaDynamicIsland?.update && title && title !== 'No song playing') {
         window.Capacitor.Plugins.LyricaDynamicIsland.update({
           title, artist: artist || '', lyric: activeLine || '', artUrl: art, playing: isPlaying
         }).catch(() => {});
       }
-    }, 350);
+    }, 300);
 
     // Swipe left/right on stage to switch styles smoothly on iPhone & Android
     let sx = 0, sy = 0;
