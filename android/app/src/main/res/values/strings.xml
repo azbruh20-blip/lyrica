@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Lyrica</string>
+    <string name="title_activity_main">Lyrica</string>
+    <string name="package_name">com.lyrica.app</string>
+    <string name="custom_url_scheme">com.lyrica.app</string>
+</resources>

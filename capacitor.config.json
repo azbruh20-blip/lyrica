@@ -1,0 +1,19 @@
+{
+  "appId": "com.lyrica.app",
+  "appName": "Lyrica",
+  "webDir": "src",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#090a14",
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "backgroundColor": "#090a14",
+    "allowMixedContent": true
+  }
+}

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lyrica">
+  <meta name="theme-color" content="#090a14">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: https:; img-src * data: blob:; connect-src *; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+  <title>Lyrica</title>
+  <link rel="stylesheet" href="style.css">
+  <script>if (location.search.includes('overlay=1')) document.documentElement.classList.add('overlay');</script>
+</head>
+<body>
+  <canvas id="bg" width="72" height="44"></canvas>
+  <div id="artBackdrop" class="art-backdrop"></div>
+  <canvas id="fx"></canvas>
+  <div id="grainLayer" class="grain"></div>
+  <div class="vignette"></div>
+
+  <!-- First-Run Onboarding Setup Wizard -->
+  <div id="onboarding" class="ob-backdrop hidden no-drag">
+    <div class="glass ob-modal">
+      <div class="ob-steps">
+        <i class="on"></i><i></i><i></i>
+      </div>
+
+      <!-- Step 1: Welcome -->
+      <div class="ob-page on" data-step="0">
+        <img class="ob-logo" src="logo.svg" alt="Lyrica">
+        <h1>Welcome to Lyrica</h1>
+        <p class="ob-sub">Cinema-grade, word-synced live lyrics for Spotify &amp; Apple Music — built with native Liquid Glass.</p>
+        <div class="ob-grid">
+          <div class="ob-feat"><b>16 Live Styles</b><span>Kinetic type, motion scenes, Apple Sing, Vinyl &amp; iPhone UI</span></div>
+          <div class="ob-feat"><b>28 Lyric Sources</b><span>Word-by-word sync &amp; instant web search fallback for any song</span></div>
+          <div class="ob-feat"><b>Living Atmosphere</b><span>Auto petals, snow, rain, embers &amp; album-art color matching</span></div>
+          <div class="ob-feat"><b>Multi-Screen Ready</b><span>Click-through desktop overlay &amp; Lock Screen ambient mode</span></div>
+        </div>
+        <div class="ob-actions">
+          <button class="pbtn big" id="obNext0">Get Started →</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Permissions & Players First -->
+      <div class="ob-page" data-step="1">
+        <h2>Connect Your Music</h2>
+        <p class="ob-sub" id="obPermSub">Lyrica needs Automation permission on macOS to read the active song and exact timestamp from Spotify and Apple Music.</p>
+        <div class="ob-players">
+          <div class="ob-player" id="obSpCard">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1DB954"/><path d="M7.2 9.9c3.1-.9 6.8-.6 9.6 1M7.9 12.9c2.5-.7 5.5-.5 7.8.8M8.6 15.7c1.9-.5 4.2-.3 6 .6" fill="none" stroke="#08140c" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <div><b>Spotify</b><span id="obSpState">Checking…</span></div>
+            <button class="mini-btn" id="obOpenSp">Open</button>
+          </div>
+          <div class="ob-player" id="obAmCard">
+            <svg viewBox="0 0 24 24"><defs><linearGradient id="obAmG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fc5c7d"/><stop offset="1" stop-color="#fa233b"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="url(#obAmG)"/><path d="M15.2 7.2v6.6a2 2 0 1 1-1.3-1.9V9.4l-4.2.9v4.7a2 2 0 1 1-1.3-1.9V8.5l6.8-1.3z" fill="#fff"/></svg>
+            <div><b>Apple Music</b><span id="obAmState">Checking…</span></div>
+            <button class="mini-btn" id="obOpenAm">Open</button>
+          </div>
+        </div>
+        <div class="ob-perm-box" id="obPermBox">
+          <div id="obPermStatus">Click below to trigger &amp; verify permissions, or open Privacy Settings.</div>
+          <div class="ob-perm-btns">
+            <button class="pbtn" id="obTestPerm">Verify Connection</button>
+            <button class="pbtn ghost" id="obOpenPriv">Open Privacy Settings</button>
+          </div>
+        </div>
+        <div class="ob-actions spread">
+          <button class="pbtn ghost" id="obBack1">← Back</button>
+          <button class="pbtn big" id="obNext1">Continue →</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Pick Style & Background -->
+      <div class="ob-page" data-step="2">
+        <h2>Make It Yours</h2>
+        <p class="ob-sub">Choose your starting lyric style, background mood, and live song atmosphere.</p>
+        <div class="ob-label">Favorite Style</div>
+        <div class="ob-style-chips" id="obStyleChips"></div>
+        <div class="ob-label">Background Theme</div>
+        <div class="ob-bg-chips" id="obBgChips"></div>
+        <div class="ob-toggle-row">
+          <span><b>Auto Song Atmosphere</b><small>Drifting flower petals, snow, rain &amp; stardust matching each song</small></span>
+          <label class="sw"><input type="checkbox" id="obFxAuto" checked><i></i></label>
+        </div>
+        <div class="ob-actions spread">
+          <button class="pbtn ghost" id="obBack2">← Back</button>
+          <button class="pbtn big" id="obFinish">Launch Lyrica</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lock Screen Clock -->
+  <div id="lockClock" class="lock-clock">
+    <div id="lockDate"></div>
+    <div id="lockTime"></div>
+    <button id="exitLock" class="glass pill-btn">Exit Lock Screen · Esc</button>
+  </div>
+
+  <!-- Floating Liquid Glass Header -->
+  <header class="drag ui">
+    <div class="brand no-drag" id="brandBtn" title="Back to Stage">
+      <img src="logo.svg" alt="Lyrica">
+      <span>Lyrica</span>
+    </div>
+
+    <nav class="glass seg no-drag" id="dock">
+      <i class="thumbsel" id="thumbSel"></i>
+      <button data-act="stage" class="on">Lyrics</button>
+      <button data-act="styles">Styles</button>
+      <button data-act="pop:size">Size</button>
+      <button data-act="pop:font">Font</button>
+      <button data-act="lock">Lock Screen</button>
+      <button data-act="pop:aes">Aesthetics</button>
+    </nav>
+
+    <div class="right no-drag">
+      <div class="glass players-pill" id="playersPill">
+        <button class="p-ic" id="spBtn" title="Spotify — click to open">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1DB954"/><path d="M7.2 9.9c3.1-.9 6.8-.6 9.6 1M7.9 12.9c2.5-.7 5.5-.5 7.8.8M8.6 15.7c1.9-.5 4.2-.3 6 .6" fill="none" stroke="#08140c" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+        <button class="p-ic" id="amBtn" title="Apple Music — click to open">
+          <svg viewBox="0 0 24 24"><defs><linearGradient id="amg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fc5c7d"/><stop offset="1" stop-color="#fa233b"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="url(#amg)"/><path d="M15.2 7.2v6.6a2 2 0 1 1-1.3-1.9V9.4l-4.2.9v4.7a2 2 0 1 1-1.3-1.9V8.5l6.8-1.3z" fill="#fff"/></svg>
+        </button>
+      </div>
+
+      <div class="glass tools-pill">
+        <button class="t-ic" id="ovBtn" title="Desktop Lyrics Overlay (Cmd+Shift+O)">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/></svg>
+        </button>
+        <button class="t-ic" id="setBtn" title="Settings &amp; Permissions">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating Liquid Glass Popovers -->
+  <div id="popovers" class="no-drag">
+    <div class="glass popover" id="pop-size">
+      <div class="pop-head"><b>Text Size</b><span id="sizeVal">100%</span></div>
+      <input id="pSize" type="range" min="0.6" max="1.6" step="0.02">
+      <div class="pop-head" style="margin-top:14px"><b>Sync Offset</b><span id="offValPop">0 ms</span></div>
+      <div class="pop-row">
+        <button class="mini-btn" data-off="-250">−250</button>
+        <button class="mini-btn" data-off="-50">−50</button>
+        <button class="mini-btn" data-off="0">Reset</button>
+        <button class="mini-btn" data-off="50">+50</button>
+        <button class="mini-btn" data-off="250">+250</button>
+      </div>
+    </div>
+
+    <div class="glass popover" id="pop-font">
+      <div class="pop-head"><b>Typeface</b></div>
+      <div class="font-list" id="fontList"></div>
+    </div>
+
+    <div class="glass popover wide" id="pop-aes">
+      <div class="pop-head"><b>Background Style</b></div>
+      <div class="bg-presets" id="bgPresets"></div>
+
+      <div class="pop-head" style="margin-top:14px"><b>Atmosphere Effects</b><span id="fxActiveLbl">Auto</span></div>
+      <div class="fx-presets" id="fxPresets"></div>
+
+      <div class="pop-div"></div>
+      <div class="pop-row spread">
+        <span>Living album art backdrop</span>
+        <label class="sw"><input type="checkbox" id="pArtBg"><i></i></label>
+      </div>
+      <div class="pop-row spread">
+        <span>Film grain</span>
+        <label class="sw"><input type="checkbox" id="pGrain"><i></i></label>
+      </div>
+      <div class="pop-row spread">
+        <span>Colors (Text / Highlight / Accent)</span>
+        <div class="color-trio">
+          <input type="color" id="pCText" title="Lyric text">
+          <input type="color" id="pCHi" title="Active highlight">
+          <input type="color" id="pCSec" title="Lines &amp; accents">
+        </div>
+      </div>
+      <div class="pop-row" style="margin-top:10px">
+        <button class="mini-btn full" id="resetColors">Reset Aesthetics</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Permission Banner -->
+  <div id="permBanner" class="glass perm-banner hidden">
+    <div>
+      <b id="permTitle">Permission needed for Spotify / Apple Music</b>
+      <span>Enable Lyrica under System Settings → Privacy &amp; Security → Automation</span>
+    </div>
+    <button class="pbtn" id="permBannerBtn">Open Privacy Settings</button>
+  </div>
+
+  <main>
+    <!-- Floating Album Art Pill for Secondary Screen / Desktop Overlay -->
+    <div id="ovArtCard" class="glass ov-art-card hidden">
+      <img id="ovArt" alt="">
+      <div class="ov-meta">
+        <b id="ovTitle"></b>
+        <span id="ovArtist"></span>
+      </div>
+    </div>
+
+    <!-- Live Karaoke Stage -->
+    <section id="stage" class="view on">
+      <div id="lyrics"></div>
+
+      <!-- Floating Liquid Glass Now Playing Pill -->
+      <div class="glass np ui" id="npBar">
+        <img id="art" alt="">
+        <div class="meta">
+          <b id="title">No song playing</b>
+          <span id="artist">Start Spotify or Apple Music, or preview a demo</span>
+        </div>
+        <div class="controls">
+          <button class="ctrl" id="prevBtn" title="Previous">
+            <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+          </button>
+          <button class="ctrl play" id="playBtn" title="Play / Pause">
+            <svg id="playIco" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button class="ctrl" id="nextBtn" title="Next">
+            <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+          </button>
+        </div>
+        <button id="lyrSrc" class="src-tag" title="Click to switch lyric source if timing is off"></button>
+        <div class="bar-wrap" id="barWrap">
+          <span id="curTime">0:00</span>
+          <div class="bar"><i id="prog"></i></div>
+          <span id="durTime">0:00</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- All Styles Gallery -->
+    <section id="styles" class="view">
+      <div class="wrap">
+        <div class="styles-head">
+          <h1>All styles</h1>
+          <div class="filter-pills glass" id="catFilter">
+            <button data-cat="all" class="on">All (16)</button>
+            <button data-cat="Kinetic type">Kinetic type</button>
+            <button data-cat="Motion scenes">Motion scenes</button>
+            <button data-cat="iPhone screens">iPhone screens</button>
+          </div>
+        </div>
+        <div id="grid"></div>
+      </div>
+    </section>
+
+    <!-- Settings & Permissions -->
+    <section id="settings" class="view">
+      <div class="wrap narrow">
+        <h1>Settings</h1>
+
+        <h4>Music &amp; Permissions</h4>
+        <div class="glass group">
+          <div class="rowi">
+            <span>Spotify &amp; Apple Music Access<small id="permHint">Allow Automation in macOS Privacy &amp; Security</small></span>
+            <button class="pbtn" id="perm">Open Settings</button>
+          </div>
+          <div class="rowi">
+            <span>First-Time Setup Wizard<small>Re-run the onboarding flow to configure permissions &amp; theme</small></span>
+            <button class="pbtn ghost" id="rerunObBtn">Run Setup</button>
+          </div>
+          <div class="rowi">
+            <span>Demo Preview Mode<small>Test all 16 word-synced styles right now without a player</small></span>
+            <button class="pbtn ghost" id="demoBtnSettings">Start Demo</button>
+          </div>
+        </div>
+
+        <h4>Desktop Overlay &amp; Display</h4>
+        <div class="glass group">
+          <div class="rowi">
+            <span>Click-through Desktop Overlay<small>Floating lyrics over apps (press Cmd/Ctrl + Shift + O to hide)</small></span>
+            <label class="sw"><input type="checkbox" id="ovT"><i></i></label>
+          </div>
+          <div class="rowi">
+            <span>Target Display</span>
+            <select id="disp"></select>
+          </div>
+          <div class="rowi">
+            <span>Overlay Position</span>
+            <select id="ovPos">
+              <option value="bottom">Bottom</option>
+              <option value="center">Center</option>
+              <option value="top">Top</option>
+            </select>
+          </div>
+          <div class="rowi">
+            <span>Show Album Artwork on Overlay<small>Floating liquid-glass artwork badge on the target screen</small></span>
+            <label class="sw"><input type="checkbox" id="ovArtT"><i></i></label>
+          </div>
+          <div class="rowi">
+            <span>Keep Screen Awake While Playing</span>
+            <label class="sw"><input type="checkbox" id="awakeT"><i></i></label>
+          </div>
+        </div>
+
+        <h4>Lyrics Engine (28 Sources)</h4>
+        <div class="glass group">
+          <div class="rowi">
+            <span>Sync Offset<small>Fine-tune timing (or press ← / → arrows anytime)</small></span>
+            <div class="stepper">
+              <button data-d="-100">−</button>
+              <b id="offV">0 ms</b>
+              <button data-d="100">+</button>
+            </div>
+          </div>
+          <div class="rowi">
+            <input id="qT" placeholder="Song title">
+            <input id="qA" placeholder="Artist name">
+            <button class="pbtn" id="qGo">Find Lyrics</button>
+          </div>
+          <div class="rowi">
+            <span>Sources queried per track<small>LRCLIB, NetEase YRC, Musixmatch, QQ, Kugou, Textyl, Megalobiz, Lyricsify, Genius, AZLyrics, Vagalume, Web Search &amp; more</small></span>
+            <span class="pill-count" id="srcCountBadge">28</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="mobile-bridge.js"></script>
+  <script src="styles.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
