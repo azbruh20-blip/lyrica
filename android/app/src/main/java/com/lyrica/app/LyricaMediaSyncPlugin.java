@@ -47,8 +47,8 @@ public class LyricaMediaSyncPlugin extends Plugin {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(i);
             call.resolve();
-        } catch (Throwable t) {
-            call.reject("Unable to open Notification Access settings", t);
+        } catch (Exception e) {
+            call.reject("Unable to open Notification Access settings", e);
         }
     }
 
