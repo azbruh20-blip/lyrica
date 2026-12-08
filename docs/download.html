@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Download Lyrica — Live Synced Lyrics</title>
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      min-height:100svh;display:grid;place-items:center;padding:24px;
+      background:radial-gradient(70% 80% at 15% 15%,rgba(236,72,153,.42),transparent 65%),
+                 radial-gradient(70% 80% at 88% 85%,rgba(6,182,212,.38),transparent 65%),
+                 radial-gradient(50% 60% at 55% 40%,rgba(124,58,237,.35),transparent 70%),#05060b;
+      color:#fff;font:15px/1.45 -apple-system,"SF Pro Display","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;
+    }
+    .card{
+      width:min(480px,100%);border-radius:32px;padding:32px 26px;text-align:center;
+      background:linear-gradient(165deg,rgba(255,255,255,.16),rgba(255,255,255,.06));
+      backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);
+      box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 0 0 .6px rgba(255,255,255,.18),0 24px 64px rgba(0,0,0,.5);
+    }
+    .logo{width:84px;height:84px;margin-bottom:14px;filter:drop-shadow(0 12px 28px rgba(0,0,0,.5))}
+    h1{font-size:32px;letter-spacing:-.03em;margin-bottom:6px}
+    .sub{opacity:.74;font-size:14.5px;margin-bottom:24px}
+    .primary{
+      display:block;width:100%;padding:15px 20px;border-radius:999px;text-decoration:none;
+      background:#fff;color:#0a0a0c;font-weight:700;font-size:16px;
+      box-shadow:0 12px 32px rgba(255,255,255,.22);transition:transform .25s;
+    }
+    .primary:active{transform:scale(.97)}
+    .hint{font-size:12px;opacity:.68;margin:10px 0 22px;line-height:1.45}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+    .tile{
+      display:flex;flex-direction:column;gap:2px;padding:13px 14px;border-radius:18px;
+      text-decoration:none;color:#fff;background:rgba(255,255,255,.09);
+      box-shadow:inset 0 0 0 .6px rgba(255,255,255,.16);transition:background .2s,transform .2s;
+    }
+    .tile:hover{background:rgba(255,255,255,.17);transform:translateY(-2px)}
+    .tile b{font-size:13.5px}.tile span{font-size:11.5px;opacity:.62}
+    .web{margin-top:12px;display:inline-block;color:#7dd3fc;font-size:13px;font-weight:600;text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img class="logo" src="logo.svg" alt="Lyrica">
+    <h1>Lyrica</h1>
+    <p class="sub">16 Live Lyric Styles · Rotating-Disk Dynamic Island · Liquid Glass</p>
+
+    <a id="mainBtn" class="primary" href="#">Download Lyrica</a>
+    <div id="mainHint" class="hint"></div>
+
+    <div class="grid">
+      <a class="tile" href="Lyrica-iPhone-Install.mobileconfig">
+        <b>iPhone (One-Tap)</b>
+        <span>Allow → Settings → Install</span>
+      </a>
+      <a class="tile" href="https://github.com/azbruh20-blip/lyrica/releases/download/v1.0.0/Lyrica-1.0.0-Android.apk">
+        <b>Android (.apk)</b>
+        <span>Direct install · 3.9 MB</span>
+      </a>
+      <a class="tile" href="https://github.com/azbruh20-blip/lyrica/releases/download/v1.0.0/Lyrica-1.0.0-macOS.dmg">
+        <b>macOS (.dmg)</b>
+        <span>Spotify &amp; Apple Music</span>
+      </a>
+      <a class="tile" href="https://github.com/azbruh20-blip/lyrica/releases/download/v1.0.0/Lyrica-Setup-1.0.0-Windows.exe">
+        <b>Windows (.exe)</b>
+        <span>64-bit Setup Wizard</span>
+      </a>
+    </div>
+
+    <a class="web" href="./">Or open Lyrica directly in browser →</a>
+  </div>
+  <script>
+    const ua = navigator.userAgent || '';
+    const btn = document.getElementById('mainBtn'), hint = document.getElementById('mainHint');
+    if (/iPhone|iPad|iPod/i.test(ua)) {
+      btn.textContent = 'Install on iPhone (One-Tap)';
+      btn.href = 'Lyrica-iPhone-Install.mobileconfig';
+      hint.textContent = 'Tap Allow → open iPhone Settings → Profile Downloaded → Install → Done! (Adds full-screen Lyrica app to your Home Screen)';
+    } else if (/Android/i.test(ua)) {
+      btn.textContent = 'Download for Android (.apk)';
+      btn.href = 'https://github.com/azbruh20-blip/lyrica/releases/download/v1.0.0/Lyrica-1.0.0-Android.apk';
+      hint.textContent = 'Open the downloaded APK → Allow Install Unknown Apps → Install → Done!';
+    } else if (/Win/i.test(ua)) {
+      btn.textContent = 'Download for Windows (.exe)';
+      btn.href = 'https://github.com/azbruh20-blip/lyrica/releases/download/v1.0.0/Lyrica-Setup-1.0.0-Windows.exe';
+      hint.textContent = 'Run the installer (click More info → Run anyway if SmartScreen appears).';
+    } else {
+      btn.textContent = 'Download for macOS (.dmg)';
+      btn.href = 'https://github.com/azbruh20-blip/lyrica/releases/download/v1.0.0/Lyrica-1.0.0-macOS.dmg';
+      hint.textContent = 'Drag Lyrica to Applications → Right-click → Open on first launch.';
+    }
+  </script>
+</body>
+</html>
