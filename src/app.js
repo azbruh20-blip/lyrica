@@ -172,9 +172,30 @@ const fmtTime = s => {
 };
 
 function pushOverlay() {
-  if (OVERLAY || !S.overlay) return;
+  if (OVERLAY) return;
+  const pos = clock() + S.offset / 1000;
+  const lyr = curLyr();
+  let curLine = '', nextLine = '';
+  if (lyr?.lines?.length) {
+    let idx = -1;
+    for (let k = 0; k < lyr.lines.length; k++) {
+      if (lyr.lines[k].t <= pos) idx = k; else break;
+    }
+    if (idx >= 0) {
+      curLine = lyr.lines[idx].text || '';
+      nextLine = lyr.lines[idx + 1]?.text || '';
+    }
+  }
+  const isMob = document.documentElement.classList.contains('mobile');
+  if (!S.overlay && !isMob) return;
   lyrica.syncOverlay({
-    S, np, playing, pos: clock(), lyr: curLyr(), trackKey
+    S, np, playing, pos, lyr, trackKey,
+    title: np?.title || 'Lyrica',
+    artist: np?.artist || '',
+    line: curLine,
+    next: nextLine,
+    art: np?.art || '',
+    progress: np?.duration ? clamp(pos / np.duration) : 0
   });
 }
 
@@ -347,8 +368,11 @@ async function onTrack() {
     $('#lyrSrc').textContent = np.source === 'Demo' ? 'Word sync · Demo' : 'Searching 27 sources…';
     const artImg = $('#art');
     artImg.classList.remove('loaded');
-    if (np.art) { artImg.onload = () => artImg.classList.add('loaded'); artImg.src = np.art; }
-    else artImg.removeAttribute('src');
+    if (np.art) {
+      artImg.onload = () => artImg.classList.add('loaded');
+      artImg.src = np.art;
+      if (artImg.complete && artImg.naturalWidth > 0) artImg.classList.add('loaded');
+    } else artImg.removeAttribute('src');
   }
 
   if (np.source === 'Demo') {
@@ -368,6 +392,7 @@ async function onTrack() {
       const artImg = $('#art');
       artImg.onload = () => artImg.classList.add('loaded');
       artImg.src = np.art;
+      if (artImg.complete && artImg.naturalWidth > 0) artImg.classList.add('loaded');
       const artEl = $('#artBackdrop');
       artEl.style.backgroundImage = `url("${np.art}")`;
       artEl.classList.add('ready');
@@ -539,6 +564,11 @@ async function poll() {
     const permB = $('#permBanner');
     if (info.permissionError) {
       $('#permTitle').textContent = `Permission needed for ${info.permissionError}`;
+      if (info.permissionError === 'Notification Access') {
+        $('#permSub').textContent = 'Enable Lyrica under Android Notification Access to sync Spotify & Apple Music live';
+      } else if (info.permissionError === 'Apple Music') {
+        $('#permSub').textContent = 'Allow Media & Apple Music access in iPhone Settings to sync live lyrics';
+      }
       permB.classList.remove('hidden');
     } else {
       permB.classList.add('hidden');
@@ -578,7 +608,13 @@ function updateObStatus(info, explicit) {
   $('#obSpState').textContent = info.permissionError === 'Spotify' ? 'Permission required' : info.spotifyRunning ? 'Connected & ready' : 'Not open';
   $('#obAmState').textContent = info.permissionError === 'Apple Music' ? 'Permission required' : info.musicRunning ? 'Connected & ready' : 'Not open';
   if (info.permissionError) {
-    $('#obPermStatus').textContent = `Permission needed for ${info.permissionError}. Click "Open Privacy Settings" and toggle Lyrica ON under Automation.`;
+    if (info.permissionError === 'Notification Access') {
+      $('#obPermStatus').textContent = 'Enable Notification Access for Lyrica so it can read Spotify & Apple Music live on Android.';
+    } else if (info.permissionError === 'Apple Music') {
+      $('#obPermStatus').textContent = 'Allow Media & Apple Music access in iPhone Settings, or connect Spotify below.';
+    } else {
+      $('#obPermStatus').textContent = `Permission needed for ${info.permissionError}. Click "Open Privacy Settings" and toggle Lyrica ON under Automation.`;
+    }
   } else if (info.track) {
     $('#obPermStatus').textContent = `Connected! Detected "${info.track.title}" on ${info.track.source}.`;
   } else if (explicit) {
@@ -618,6 +654,9 @@ function buildUI() {
     activePop = null;
     $$('.popover').forEach(p => p.classList.remove('open'));
     $$('#dock button').forEach(b => b.classList.remove('pop-on'));
+    $$('#mobileNav button').forEach(b => b.classList.remove('on'));
+    $(`#mobileNav button[data-mact="${activeView}"]`)?.classList.add('on');
+    $('#mobileSheetBar')?.classList.remove('show');
     document.body.classList.remove('pop-open');
   };
   openView = v => {
@@ -626,9 +665,28 @@ function buildUI() {
     $$('.view').forEach(x => x.classList.toggle('on', x.id === v));
     document.body.classList.toggle('onstage', v === 'stage');
     $$('#dock button').forEach(b => b.classList.toggle('on', b.dataset.act === v));
+    $$('#mobileNav button').forEach(b => b.classList.toggle('on', b.dataset.mact === v));
     $('#setBtn').classList.toggle('on', v === 'settings');
     moveThumb($(`#dock button[data-act="${v}"]`));
     if (v === 'styles') requestAnimationFrame(fitThumbs);
+  };
+
+  const openPop = (id, triggerBtn, showLookBar = false) => {
+    if (activePop === id) { closePops(); return; }
+    closePops();
+    activePop = id;
+    const pop = $('#' + id);
+    if (triggerBtn && window.innerWidth > 820) {
+      const rect = triggerBtn.getBoundingClientRect();
+      pop.style.left = Math.max(16, Math.min(window.innerWidth - 330, rect.left + rect.width / 2 - 150)) + 'px';
+      triggerBtn.classList.add('pop-on');
+    }
+    pop.classList.add('open');
+    if (showLookBar && window.innerWidth <= 820) {
+      $('#mobileSheetBar')?.classList.add('show');
+      $$('.ms-tab').forEach(t => t.classList.toggle('on', t.dataset.pop === id));
+    }
+    document.body.classList.add('pop-open');
   };
 
   $$('#dock button').forEach(btn => {
@@ -643,24 +701,76 @@ function buildUI() {
         lyrica.setFullscreen(true);
         return;
       }
-      if (act.startsWith('pop:')) {
-        const id = 'pop-' + act.slice(4);
-        if (activePop === id) { closePops(); return; }
-        closePops();
-        activePop = id;
-        const pop = $('#' + id);
-        const rect = btn.getBoundingClientRect();
-        pop.style.left = Math.max(16, Math.min(window.innerWidth - 316, rect.left + rect.width / 2 - 150)) + 'px';
-        pop.classList.add('open');
-        btn.classList.add('pop-on');
-        document.body.classList.add('pop-open');
+      if (act.startsWith('pop:')) openPop('pop-' + act.slice(4), btn, false);
+    };
+  });
+
+  // Mobile Bottom Bar Navigation
+  $$('#mobileNav button').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const act = btn.dataset.mact;
+      if (act === 'stage' || act === 'styles' || act === 'settings') return openView(act);
+      if (act === 'look') {
+        openPop('pop-aes', null, true);
+        $$('#mobileNav button').forEach(b => b.classList.toggle('on', b === btn));
+      } else if (act === 'search') {
+        openPop('pop-search', null, false);
+        $$('#mobileNav button').forEach(b => b.classList.toggle('on', b === btn));
       }
     };
   });
+  $$('.ms-tab').forEach(tab => {
+    tab.onclick = e => {
+      e.stopPropagation();
+      openPop(tab.dataset.pop, null, true);
+      $$('#mobileNav button').forEach(b => b.classList.toggle('on', b.dataset.mact === 'look'));
+    };
+  });
+  $('#mobileSheetClose')?.addEventListener('click', closePops);
+  $('#searchClose')?.addEventListener('click', closePops);
+  $('#mSpLaunch')?.addEventListener('click', () => lyrica.mediaControl('open', 'Spotify'));
+  $('#mAmLaunch')?.addEventListener('click', () => lyrica.mediaControl('open', 'Apple Music'));
+  $('#mGoSpotifySetup')?.addEventListener('click', () => { closePops(); openView('settings'); });
+  $('#mQGo')?.addEventListener('click', () => {
+    const t = $('#mQT').value.trim(), a = $('#mQA').value.trim();
+    if (!t) return;
+    np = { title: t, artist: a, album: '', duration: 220, source: 'Manual', playing: true };
+    syncClock(0, true); clockBase = 0; onTrack(); closePops(); openView('stage');
+  });
+
+  // Spotify PKCE UI wiring (iPhone / Android / Web)
+  const spApi = window.lyricaSpotify;
+  if (spApi) {
+    $('#spCid').value = spApi.clientId();
+    $('#spRedirectVal').textContent = spApi.redirectUri();
+    const syncSpLabel = () => {
+      const conn = spApi.isConnected();
+      $('#spConnectBtn').textContent = conn ? 'Disconnect' : 'Connect';
+      $('#spConnTag').textContent = conn ? 'Spotify Connected' : 'Not connected';
+      if (conn) $('#spStatusHint').textContent = 'Connected to Spotify! Play any song in Spotify to sync live.';
+    };
+    syncSpLabel();
+    $('#spConnectBtn').onclick = () => {
+      if (spApi.isConnected()) { spApi.disconnect(); syncSpLabel(); return; }
+      const cid = $('#spCid').value.trim();
+      if (!cid) { $('#spStatusHint').textContent = 'Paste a Spotify Client ID from developer.spotify.com first.'; return; }
+      spApi.connect(cid).catch(err => { $('#spStatusHint').textContent = err.message; });
+    };
+    $('#spCopyUri').onclick = () => {
+      navigator.clipboard?.writeText(spApi.redirectUri()).catch(() => {});
+      $('#spCopyUri').textContent = 'Copied';
+      setTimeout(() => { $('#spCopyUri').textContent = 'Copy'; }, 1500);
+    };
+  } else {
+    $('#spConnectRow')?.style.setProperty('display', 'none');
+    $('#spRedirectRow')?.style.setProperty('display', 'none');
+  }
+
   $('#brandBtn').onclick = () => openView('stage');
   $('#setBtn').onclick = () => openView(activeView === 'settings' ? 'stage' : 'settings');
   document.addEventListener('click', e => {
-    if (activePop && !e.target.closest('#popovers') && !e.target.closest('#dock')) closePops();
+    if (activePop && !e.target.closest('#popovers') && !e.target.closest('#dock') && !e.target.closest('#mobileNav')) closePops();
   });
   setTimeout(() => moveThumb($('#dock button.on')), 40);
 
@@ -878,7 +988,19 @@ function buildUI() {
   if (!S.onboarded) openOnboarding();
 
   lyrica.platform().then(p => {
-    if (p !== 'darwin') {
+    if (p === 'android') {
+      $('#permHint').textContent = 'Allow Notification Access so Lyrica reads Spotify & Apple Music live';
+      $('#obPermSub').textContent = 'On Android, tap Open Privacy Settings and enable Notification Access for Lyrica to sync Spotify, Apple Music & YouTube Music.';
+      $('#obOpenPriv').style.display = 'inline-flex';
+    } else if (p === 'ios') {
+      $('#permHint').textContent = 'Allow Media & Apple Music access in iPhone Settings (or connect Spotify below)';
+      $('#obPermSub').textContent = 'Allow Apple Music access when asked, or connect your Spotify account in Settings to sync live lyrics on iPhone.';
+      $('#obOpenPriv').style.display = 'inline-flex';
+    } else if (p === 'web') {
+      $('#permHint').textContent = 'Connect Spotify in Settings below or search any song to sync live';
+      $('#obPermSub').textContent = 'Connect Spotify in Settings (or tap Preview Demo / Search) to sync live lyrics right in Safari or Chrome.';
+      $('#obOpenPriv').style.display = 'none';
+    } else if (p !== 'darwin') {
       $('#obPermSub').textContent = 'On Windows, Lyrica connects automatically to Spotify, Apple Music, and all Windows Media players — no extra permissions needed.';
       $('#obOpenPriv').style.display = 'none';
     }

@@ -1,5 +1,227 @@
 import UIKit
+import MediaPlayer
 import Capacitor
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
+
+#if canImport(ActivityKit)
+@available(iOS 16.2, *)
+public struct LyricaActivityAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        public var title: String
+        public var artist: String
+        public var lyric: String
+        public var nextLyric: String
+        public var playing: Bool
+        public var progress: Double
+
+        public init(title: String, artist: String, lyric: String, nextLyric: String = "", playing: Bool = true, progress: Double = 0) {
+            self.title = title
+            self.artist = artist
+            self.lyric = lyric
+            self.nextLyric = nextLyric
+            self.playing = playing
+            self.progress = progress
+        }
+    }
+
+    public var source: String
+    public init(source: String = "Lyrica") {
+        self.source = source
+    }
+}
+#endif
+
+@objc(LyricaDynamicIslandPlugin)
+public class LyricaDynamicIslandPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "LyricaDynamicIslandPlugin"
+    public let jsName = "LyricaDynamicIsland"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func update(_ call: CAPPluginCall) {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled else {
+            call.resolve(["supported": false])
+            return
+        }
+        let state = LyricaActivityAttributes.ContentState(
+            title: call.getString("title") ?? "Lyrica",
+            artist: call.getString("artist") ?? "",
+            lyric: call.getString("lyric") ?? "",
+            nextLyric: call.getString("nextLyric") ?? "",
+            playing: call.getBool("playing") ?? true,
+            progress: call.getDouble("progress") ?? 0
+        )
+        Task {
+            if let existing = Activity<LyricaActivityAttributes>.activities.first {
+                await existing.update(ActivityContent(state: state, staleDate: nil))
+                call.resolve(["updated": true, "id": existing.id])
+            } else {
+                do {
+                    let act = try Activity.request(
+                        attributes: LyricaActivityAttributes(source: "Lyrica"),
+                        content: ActivityContent(state: state, staleDate: nil),
+                        pushType: nil
+                    )
+                    call.resolve(["started": true, "id": act.id])
+                } catch {
+                    call.resolve(["error": error.localizedDescription])
+                }
+            }
+        }
+        #else
+        call.resolve(["supported": false])
+        #endif
+    }
+
+    @objc func stop(_ call: CAPPluginCall) {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { call.resolve(); return }
+        Task {
+            for act in Activity<LyricaActivityAttributes>.activities {
+                await act.end(nil, dismissalPolicy: .immediate)
+            }
+            call.resolve(["stopped": true])
+        }
+        #else
+        call.resolve()
+        #endif
+    }
+}
+
+@objc(LyricaMediaSyncPlugin)
+public class LyricaMediaSyncPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "LyricaMediaSyncPlugin"
+    public let jsName = "LyricaMediaSync"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "getNowPlaying", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "control", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openNotificationSettings", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var requestedAuth = false
+    private var lastArtKey = ""
+    private var lastArtDataUrl: String?
+
+    @objc func getNowPlaying(_ call: CAPPluginCall) {
+        let status = MPMediaLibrary.authorizationStatus()
+        if status == .notDetermined && !requestedAuth {
+            requestedAuth = true
+            MPMediaLibrary.requestAuthorization { _ in }
+        }
+
+        if status != .authorized {
+            call.resolve([
+                "track": NSNull(),
+                "spotifyRunning": false,
+                "musicRunning": false,
+                "permissionError": status == .denied || status == .restricted ? "Apple Music" : ""
+            ])
+            return
+        }
+
+        let player = MPMusicPlayerController.systemMusicPlayer
+        guard let item = player.nowPlayingItem, let title = item.title, !title.isEmpty else {
+            call.resolve([
+                "track": NSNull(),
+                "spotifyRunning": false,
+                "musicRunning": true,
+                "permissionError": ""
+            ])
+            return
+        }
+
+        let artist = item.artist ?? item.albumArtist ?? ""
+        let album = item.albumTitle ?? ""
+        let dur = item.playbackDuration > 0 ? item.playbackDuration : 200.0
+        let pos = max(0, player.currentPlaybackTime.isNaN ? 0 : player.currentPlaybackTime)
+        let isPlaying = player.playbackState == .playing
+
+        let artKey = "\(title)|\(artist)"
+        if artKey != lastArtKey {
+            lastArtKey = artKey
+            lastArtDataUrl = nil
+            if let img = item.artwork?.image(at: CGSize(width: 240, height: 240)),
+               let jpg = img.jpegData(compressionQuality: 0.78) {
+                lastArtDataUrl = "data:image/jpeg;base64,\(jpg.base64EncodedString())"
+            }
+        }
+
+        var track: [String: Any] = [
+            "source": "Apple Music",
+            "title": title,
+            "artist": artist,
+            "album": album,
+            "duration": dur,
+            "position": pos,
+            "playing": isPlaying,
+            "t": Int(Date().timeIntervalSince1970 * 1000)
+        ]
+        if let art = lastArtDataUrl {
+            track["art"] = art
+        }
+
+        call.resolve([
+            "track": track,
+            "spotifyRunning": false,
+            "musicRunning": true,
+            "permissionError": ""
+        ])
+    }
+
+    @objc func control(_ call: CAPPluginCall) {
+        let action = call.getString("action") ?? ""
+        let target = call.getString("target") ?? ""
+        let value = call.getDouble("value") ?? 0
+
+        if action == "open" {
+            let urlStr = target.lowercased().contains("spotify") ? "spotify://" : "music://"
+            DispatchQueue.main.async {
+                if let url = URL(string: urlStr) {
+                    UIApplication.shared.open(url, options: [:], completionHandler: nil)
+                }
+            }
+            call.resolve(["ok": true])
+            return
+        }
+
+        let player = MPMusicPlayerController.systemMusicPlayer
+        switch action {
+        case "playpause":
+            if player.playbackState == .playing { player.pause() } else { player.play() }
+        case "next":
+            player.skipToNextItem()
+        case "prev":
+            player.skipToPreviousItem()
+        case "seek":
+            player.currentPlaybackTime = max(0, value)
+        default:
+            break
+        }
+        call.resolve(["ok": true])
+    }
+
+    @objc func openNotificationSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            }
+        }
+        call.resolve()
+    }
+}
+
+@objc(LyricaBridgeViewController)
+class LyricaBridgeViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(LyricaMediaSyncPlugin())
+        bridge?.registerPluginInstance(LyricaDynamicIslandPlugin())
+    }
+}
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -7,43 +229,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
         return true
     }
 
-    func applicationWillResignActive(_ application: UIApplication) {
-        // Sent when the application is about to move from active to inactive state. This can occur for certain types of temporary interruptions (such as an incoming phone call or SMS message) or when the user quits the application and it begins the transition to the background state.
-        // Use this method to pause ongoing tasks, disable timers, and invalidate graphics rendering callbacks. Games should use this method to pause the game.
-    }
-
-    func applicationDidEnterBackground(_ application: UIApplication) {
-        // Use this method to release shared resources, save user data, invalidate timers, and store enough application state information to restore your application to its current state in case it is terminated later.
-        // If your application supports background execution, this method is called instead of applicationWillTerminate: when the user quits.
-    }
-
-    func applicationWillEnterForeground(_ application: UIApplication) {
-        // Called as part of the transition from the background to the active state; here you can undo many of the changes made on entering the background.
-    }
-
-    func applicationDidBecomeActive(_ application: UIApplication) {
-        // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
-    }
-
-    func applicationWillTerminate(_ application: UIApplication) {
-        // Called when the application is about to terminate. Save data if appropriate. See also applicationDidEnterBackground:.
-    }
-
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-        // Called when the app was launched with a url. Feel free to add additional processing here,
-        // but if you want the App API to support tracking app url opens, make sure to keep this call
         return ApplicationDelegateProxy.shared.application(app, open: url, options: options)
     }
 
     func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
-        // Called when the app was launched with an activity, including Universal Links.
-        // Feel free to add additional processing here, but if you want the App API to support
-        // tracking app url opens, make sure to keep this call
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
-
 }

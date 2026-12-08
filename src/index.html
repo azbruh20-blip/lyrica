@@ -138,8 +138,35 @@
     </div>
   </header>
 
-  <!-- Floating Liquid Glass Popovers -->
+  <!-- Floating Liquid Glass Popovers (Desktop Popover / Mobile Bottom Sheet) -->
   <div id="popovers" class="no-drag">
+    <div class="glass mobile-sheet-bar" id="mobileSheetBar">
+      <div class="ms-tabs">
+        <button class="ms-tab on" data-pop="pop-aes">Aesthetics</button>
+        <button class="ms-tab" data-pop="pop-size">Size &amp; Sync</button>
+        <button class="ms-tab" data-pop="pop-font">Font</button>
+      </div>
+      <button class="ms-close" id="mobileSheetClose" aria-label="Close">✕</button>
+    </div>
+
+    <div class="glass popover wide" id="pop-search">
+      <div class="pop-head"><b>Play &amp; Sync Any Song</b><button class="ms-close" id="searchClose" aria-label="Close">✕</button></div>
+      <div class="pop-search-box">
+        <input id="mQT" placeholder="Song title (e.g. Blinding Lights)">
+        <input id="mQA" placeholder="Artist (e.g. The Weeknd)">
+        <button class="pbtn" id="mQGo">Sing Now</button>
+      </div>
+      <div class="pop-div"></div>
+      <div class="pop-head"><b>Live Player Sync</b><span id="spConnTag">Not connected</span></div>
+      <div class="pop-row">
+        <button class="mini-btn" id="mSpLaunch">Open Spotify</button>
+        <button class="mini-btn" id="mAmLaunch">Open Apple Music</button>
+      </div>
+      <div class="pop-row">
+        <button class="mini-btn full" id="mGoSpotifySetup">Connect Spotify Account (iPhone / Web)</button>
+      </div>
+    </div>
+
     <div class="glass popover" id="pop-size">
       <div class="pop-head"><b>Text Size</b><span id="sizeVal">100%</span></div>
       <input id="pSize" type="range" min="0.6" max="1.6" step="0.02">
@@ -192,7 +219,7 @@
   <div id="permBanner" class="glass perm-banner hidden">
     <div>
       <b id="permTitle">Permission needed for Spotify / Apple Music</b>
-      <span>Enable Lyrica under System Settings → Privacy &amp; Security → Automation</span>
+      <span id="permSub">Enable Lyrica under System Settings → Privacy &amp; Security → Automation</span>
     </div>
     <button class="pbtn" id="permBannerBtn">Open Privacy Settings</button>
   </div>
@@ -265,6 +292,17 @@
             <span>Spotify &amp; Apple Music Access<small id="permHint">Allow Automation in macOS Privacy &amp; Security</small></span>
             <button class="pbtn" id="perm">Open Settings</button>
           </div>
+          <div class="rowi stack-m" id="spConnectRow">
+            <span>Spotify Live Sync (iPhone &amp; Web)<small id="spStatusHint">Enter your Spotify App Client ID to sync Spotify live in Safari/iOS</small></span>
+            <div class="sp-row">
+              <input id="spCid" placeholder="Spotify Client ID">
+              <button class="pbtn" id="spConnectBtn">Connect</button>
+            </div>
+          </div>
+          <div class="rowi" id="spRedirectRow">
+            <span>Spotify Redirect URI<small id="spRedirectVal">Add this URL in developer.spotify.com</small></span>
+            <button class="pbtn ghost" id="spCopyUri">Copy</button>
+          </div>
           <div class="rowi">
             <span>First-Time Setup Wizard<small>Re-run the onboarding flow to configure permissions &amp; theme</small></span>
             <button class="pbtn ghost" id="rerunObBtn">Run Setup</button>
@@ -326,6 +364,30 @@
       </div>
     </section>
   </main>
+
+  <!-- Mobile Bottom Liquid Glass Tab Bar (iPhone & Android) -->
+  <nav id="mobileNav" class="glass mobile-nav no-drag">
+    <button data-mact="stage" class="on">
+      <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <span>Lyrics</span>
+    </button>
+    <button data-mact="styles">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+      <span>Styles</span>
+    </button>
+    <button data-mact="look">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7a5 5 0 0 0 0 10V7z" fill="currentColor" stroke="none"/></svg>
+      <span>Look</span>
+    </button>
+    <button data-mact="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+      <span>Search</span>
+    </button>
+    <button data-mact="settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
 
   <script src="mobile-bridge.js"></script>
   <script src="styles.js"></script>
